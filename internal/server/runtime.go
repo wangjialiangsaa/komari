@@ -16,6 +16,7 @@ import (
 	"github.com/komari-monitor/komari/database/auditlog"
 	d_notification "github.com/komari-monitor/komari/database/notification"
 	"github.com/komari-monitor/komari/database/tasks"
+	"github.com/komari-monitor/komari/internal/billing"
 	"github.com/komari-monitor/komari/internal/config"
 	"github.com/komari-monitor/komari/internal/lifecycle"
 	"github.com/komari-monitor/komari/internal/metricstore"
@@ -199,6 +200,13 @@ func registerScheduledWork() {
 	}
 	if err := scheduler.AddContextFunc("metrics:retention", "@every 1h", true, cleanupMetricStore); err != nil {
 		logger.ErrorArgs("server", "Failed to add metric retention scheduled task:", err)
+	}
+	if err := scheduler.AddContextFunc("billing:monthly-reset", "@every 1m", true, func(ctx context.Context) {
+		if err := billing.CheckAndReset(ctx); err != nil {
+			logger.Errorf("server", "Failed to roll over monthly traffic billing cycle: %v", err)
+		}
+	}); err != nil {
+		logger.ErrorArgs("server", "Failed to add monthly traffic billing task:", err)
 	}
 	if err := scheduler.AddFunc("notifier:traffic", "@every 1m", notifier.CheckTraffic); err != nil {
 		logger.ErrorArgs("server", "Failed to add traffic notification task:", err)

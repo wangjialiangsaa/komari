@@ -15,6 +15,7 @@ import (
 	"github.com/komari-monitor/komari/database/models"
 	"github.com/komari-monitor/komari/database/records"
 	"github.com/komari-monitor/komari/database/tasks"
+	"github.com/komari-monitor/komari/internal/billing"
 	"github.com/komari-monitor/komari/internal/config"
 	"github.com/komari-monitor/komari/internal/lifecycle"
 	"github.com/komari-monitor/komari/internal/metricstore"
@@ -143,6 +144,9 @@ func adminEditSettings(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.
 		return nil, rpc.MakeError(rpc.InvalidParams, "Invalid or missing request body: "+err.Error(), nil)
 	}
 	removeRetiredLowResourceMode(cfg)
+	if err := validateBillingSettingChanges(cfg); err != nil {
+		return nil, rpc.MakeError(rpc.InvalidParams, err.Error(), nil)
+	}
 	if err := validateMetricRollupSettingChanges(cfg); err != nil {
 		return nil, rpc.MakeError(rpc.InvalidParams, err.Error(), nil)
 	}
@@ -264,6 +268,32 @@ func mergedMetricConfig(cfg map[string]interface{}) (*metricstore.MetricStoreCon
 	}
 
 	return merged, nil
+}
+
+func validateBillingSettingChanges(cfg map[string]interface{}) error {
+	currentDay, err := config.GetAs[int](config.BillingResetDayKey, billing.DefaultResetDay)
+	if err != nil {
+		return fmt.Errorf("failed to resolve current billing reset day: %w", err)
+	}
+	currentTimezone, err := config.GetAs[string](config.BillingTimezoneKey, billing.DefaultTimezone)
+	if err != nil {
+		return fmt.Errorf("failed to resolve current billing timezone: %w", err)
+	}
+	if value, ok := cfg[config.BillingResetDayKey]; ok {
+		currentDay, err = metricRollupSettingInt(value)
+		if err != nil {
+			return fmt.Errorf("billing_reset_day must be an integer between 1 and 31")
+		}
+	}
+	if value, ok := cfg[config.BillingTimezoneKey]; ok {
+		timezone, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("billing_timezone must be a valid IANA timezone string")
+		}
+		currentTimezone = timezone
+	}
+	_, err = billing.ValidatePolicy(currentDay, currentTimezone)
+	return err
 }
 
 func validateMetricRollupSettingChanges(cfg map[string]interface{}) error {
