@@ -458,6 +458,10 @@ func doInitialize() error {
 		&models.MessageSenderProvider{},
 		&models.ThemeConfiguration{},
 		&models.PluginConfiguration{},
+		&models.TrafficBillingCycle{},
+		&models.TrafficBillingState{},
+		&models.CurrentTrafficUsage{},
+		&models.MonthlyTrafficArchive{},
 	)
 	if err != nil {
 		return fmt.Errorf("failed to create tables: %w", err)

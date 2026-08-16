@@ -38,6 +38,8 @@ type Settings struct {
 	ExpireNotificationLeadDays int     `json:"expire_notification_lead_days" default:"7"`  // 过期前多少天通知，默认7天
 	LoginNotification          bool    `json:"login_notification" default:"true"`          // 登录通知
 	TrafficLimitPercentage     float64 `json:"traffic_limit_percentage" default:"80.00"`   // 流量限制百分比，默认80.00%
+	BillingResetDay            int     `json:"billing_reset_day" default:"1"`              // 月度流量账单日，1-31（短月自动取月末）
+	BillingTimezone            string  `json:"billing_timezone" default:"Asia/Shanghai"`   // 月度流量账期使用的 IANA 时区
 	UpdatedAt                  time.Time
 }
 
@@ -72,6 +74,8 @@ const (
 	ExpireNotificationLeadDaysKey = "expire_notification_lead_days"
 	LoginNotificationKey          = "login_notification"
 	TrafficLimitPercentageKey     = "traffic_limit_percentage"
+	BillingResetDayKey            = "billing_reset_day"
+	BillingTimezoneKey            = "billing_timezone"
 	UpdatedAtKey                  = "updated_at"
 	XtermjsSettingsKey            = "xtermjs_settings"
 	ThemeMarketSourcesKey         = "theme_market_sources"

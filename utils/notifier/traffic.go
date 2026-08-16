@@ -1,6 +1,7 @@
 package notifier
 
 import (
+	"context"
 	"fmt"
 	"math"
 	"strings"
@@ -9,10 +10,10 @@ import (
 	"github.com/komari-monitor/komari/database/clients"
 	"github.com/komari-monitor/komari/database/models"
 	messageevent "github.com/komari-monitor/komari/database/models/messageEvent"
+	"github.com/komari-monitor/komari/internal/billing"
 	"github.com/komari-monitor/komari/internal/config"
 	logger "github.com/komari-monitor/komari/utils/log"
 	"github.com/komari-monitor/komari/utils/messageSender"
-	agent_runtime "github.com/komari-monitor/komari/web/agent"
 	cache "github.com/patrickmn/go-cache"
 )
 
@@ -23,11 +24,6 @@ var trafficCache = cache.New(30*24*time.Hour, time.Hour) // 30天缓存，1小�
 // CheckTraffic 检查各客户端流量使用情况，并在达到阈值和每+5%时提醒一次；100%时额外提醒一次
 // 由外部协程每分钟调用一次
 func CheckTraffic() {
-	// 获取最新上报与客户端配置
-	reports := agent_runtime.GetLatestReport()
-	if len(reports) == 0 {
-		return
-	}
 	cfg, err := config.GetAs[float64](config.TrafficLimitPercentageKey, 80.0)
 	if err != nil {
 		logger.Error("notifier", "failed to get traffic limit percentage", "error", err)
@@ -57,13 +53,13 @@ func CheckTraffic() {
 			continue
 		}
 
-		r, ok := reports[c.UUID]
-		if !ok || r == nil {
+		usage, err := billing.GetCurrentUsage(context.Background(), c.UUID)
+		if err != nil {
+			logger.Error("notifier", "failed to get current billing usage", "client", c.UUID, "error", err)
 			continue
 		}
 
-		// 计算不同类型的使用值
-		used := computeUsedByType(strings.ToLower(c.TrafficLimitType), r.Network.TotalUp, r.Network.TotalDown)
+		used := billing.BillableBytes(c.TrafficLimitType, usage.UploadBytes, usage.DownloadBytes)
 		if used <= 0 {
 			continue
 		}
@@ -82,7 +78,7 @@ func CheckTraffic() {
 		// 	curStep = 100
 		// }
 
-		key := "traffic:" + c.UUID
+		key := "traffic:" + c.UUID + ":" + usage.CycleKey
 		last, _ := trafficCache.Get(key)
 		lastStep, _ := last.(int)
 
@@ -108,26 +104,7 @@ func CheckTraffic() {
 }
 
 func computeUsedByType(t string, up, down int64) int64 {
-	switch t {
-	case "up":
-		return up
-	case "down":
-		return down
-	case "sum":
-		return up + down
-	case "min":
-		if up < down {
-			return up
-		}
-		return down
-	case "max":
-		fallthrough
-	default:
-		if up > down {
-			return up
-		}
-		return down
-	}
+	return billing.BillableBytes(t, up, down)
 }
 
 func humanBytes(b int64) string {

@@ -5,9 +5,9 @@ import (
 	"time"
 
 	"github.com/komari-monitor/komari/database/clients"
-	"github.com/komari-monitor/komari/internal/metricstore"
 	"github.com/komari-monitor/komari/database/models"
 	"github.com/komari-monitor/komari/database/tasks"
+	"github.com/komari-monitor/komari/internal/billing"
 	v1 "github.com/komari-monitor/komari/protocol/v1"
 	agent_runtime "github.com/komari-monitor/komari/web/agent"
 )
@@ -25,7 +25,8 @@ func ingestReport(uuid string, report v1.Report, protocolVersion int, markPresen
 	if err := clients.ReportVerify(report); err != nil {
 		return err
 	}
-	savedReport, err := metricstore.WriteReport(context.Background(), report)
+	ctx := context.Background()
+	savedReport, err := billing.RecordReport(ctx, report)
 	if err != nil {
 		return err
 	}

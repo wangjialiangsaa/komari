@@ -159,6 +159,9 @@ func registerAdminRoutes(r *gin.Engine) {
 		settings.GET("/message-sender", jsonRpc.Bind("admin:getMessageSenderProvider", jsonRpc.WithQuery("provider")))
 	}
 
+	// monthly traffic billing history
+	g.GET("/billing/history", jsonRpc.Bind("admin:getBillingHistory", jsonRpc.WithQuery("client_uuid", "cycle_key", "page", "limit")))
+
 	// database storage inspection and maintenance
 	databaseGroup := g.Group("/database")
 	{

@@ -3,6 +3,7 @@ package jsonrpc
 import (
 	"testing"
 
+	"github.com/komari-monitor/komari/internal/config"
 	"github.com/komari-monitor/komari/internal/metricstore"
 )
 
@@ -36,6 +37,32 @@ func TestValidateMetricRollupSettingChanges(t *testing.T) {
 		})
 		if err == nil {
 			t.Fatalf("value %#v should be rejected", value)
+		}
+	}
+}
+
+func TestValidateBillingSettingChanges(t *testing.T) {
+	valid := []map[string]interface{}{
+		{config.BillingResetDayKey: float64(31)},
+		{config.BillingTimezoneKey: "America/New_York"},
+		{config.BillingResetDayKey: float64(15), config.BillingTimezoneKey: "UTC"},
+	}
+	for _, cfg := range valid {
+		if err := validateBillingSettingChanges(cfg); err != nil {
+			t.Fatalf("valid billing settings rejected: %v", err)
+		}
+	}
+
+	invalid := []map[string]interface{}{
+		{config.BillingResetDayKey: float64(0)},
+		{config.BillingResetDayKey: float64(32)},
+		{config.BillingResetDayKey: float64(1.5)},
+		{config.BillingTimezoneKey: "not/a-zone"},
+		{config.BillingTimezoneKey: 123},
+	}
+	for _, cfg := range invalid {
+		if err := validateBillingSettingChanges(cfg); err == nil {
+			t.Fatalf("invalid billing settings accepted: %#v", cfg)
 		}
 	}
 }
